@@ -45,3 +45,4 @@ Existing providers stay as they are; the database is updated by itself at the fi
 
 - Locked dependencies refreshed to the newest versions their ranges allow
 - `dotenv` 17.4.2 → 18.0.10
+- `node` image 22 → 26
