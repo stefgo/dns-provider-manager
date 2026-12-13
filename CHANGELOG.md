@@ -1,3 +1,66 @@
+## [1.1.0](https://github.com/stefgo/dns-provider-manager/compare/v1.0.0...v1.1.0) (2026-12-13)
+
+### Read the status from elsewhere
+
+`GET /api/v1/status` answers with what the dashboard shows -- the verdict (`healthy`,
+`degraded`, `critical`, `unknown`) and every line of **Needs attention** with the dashboard's
+text -- for Home Assistant, a monitoring system or a script. Besides a session it
+takes a status token that opens this route and nothing else: set `statusToken` in
+`config.yaml` or `DPM_STATUS_TOKEN` (`_FILE`), at least 32 characters. Without one
+nothing changes. See [Status](https://stefgo.github.io/dns-provider-manager/api/#status).
+
+### AdGuard Home clusters
+
+A new provider type, **AdGuard Home cluster**, makes several AdGuard Home instances one
+provider. One node is the **primary**; the other nodes become exact copies of it. The DNS
+rewrites are always copied — every rewrite, not only those DPM manages — and, chosen per
+cluster, general settings, DNS settings, client settings, DNS blocklists, DNS allowlists,
+blocked services and custom filtering rules. Add the nodes in the provider editor the way a
+site lists its providers, and mark the primary with the crown.
+
+A record goes to the primary and right away to the other nodes. A change at the primary
+reaches them with the next run, every 5 minutes by default (**Settings → Providers → Cluster
+Sync Interval**), or at once with **Sync Now** on the cluster's page; **Check** next to it shows what differs at
+each node without writing anything. A change made at another
+node is written over and reported as a warning, so make changes at the primary's own address,
+not through a virtual IP. Before saving, the editor shows what each node is about to get;
+saving itself writes nothing to the nodes. While the primary cannot be reached nothing is
+written. Blocked services need AdGuard Home v0.107.37 or later on every node. The new activity
+kinds start with `cluster.` and can be sent to a webhook like any other. See
+[AdGuard Home Clusters](https://stefgo.github.io/dns-provider-manager/clusters/).
+
+Existing providers stay as they are; the database is updated by itself at the first start.
+
+### Dependency updates
+
+- Locked dependencies refreshed to the newest versions their ranges allow
+- `dotenv` 17.4.2 → 18.0.10
+- `node` image 22 → 26
+- `@stefgo/react-ui-components` 4.12.0 → 4.12.1
+- `@fastify/static` 10.1.12 → 11.0.0
+
+### Features
+
+* **cluster:** Check what differs at each node without writing ([20eec70](https://github.com/stefgo/dns-provider-manager/commit/20eec7036512b5f22d6f93ac2f53b364a8ce8f23))
+* **cluster:** Keep several AdGuard Home instances alike as one provider ([307baf8](https://github.com/stefgo/dns-provider-manager/commit/307baf8b08650dfe94d8e1ece54900c82ce7cde8))
+* **cluster:** Keep the clusters alike every 5 minutes by default ([b936f08](https://github.com/stefgo/dns-provider-manager/commit/b936f08fbc80e7fa33974bce1dc182d69b76686d))
+* **providers:** Read a provider from a button next to Edit ([4eb602c](https://github.com/stefgo/dns-provider-manager/commit/4eb602cbe1d6e4a3d7d89a7cb03a8c5b56ac16d1))
+* **providers:** Say in a toast how reading a provider went ([f52d9f2](https://github.com/stefgo/dns-provider-manager/commit/f52d9f2612eaa6b8ac6d38e3598014fc4b39032d))
+* **providers:** Show the page actions of a provider as icons ([7b4e4f0](https://github.com/stefgo/dns-provider-manager/commit/7b4e4f0eeb60f7af84ceba3e31135692fde78961))
+* **server:** Report the dashboard's status and findings at /api/v1/status ([71ef50a](https://github.com/stefgo/dns-provider-manager/commit/71ef50a721662af3861f66350d20c0809ff56bff))
+* **settings:** Say in the toast what saving the settings changed ([d8a12aa](https://github.com/stefgo/dns-provider-manager/commit/d8a12aa2eba5e662fcef68610183e3d78b224cae))
+
+### Bug Fixes
+
+* **deps:** lock file maintenance ([#9](https://github.com/stefgo/dns-provider-manager/issues/9)) ([953f190](https://github.com/stefgo/dns-provider-manager/commit/953f190524e3216b2df578a373eb98a0158514f5))
+* **deps:** update dependency @fastify/static to v11 ([#12](https://github.com/stefgo/dns-provider-manager/issues/12)) ([2b4fb98](https://github.com/stefgo/dns-provider-manager/commit/2b4fb98449988edb418a47a10640a51b5661c8ed))
+* **deps:** update dependency @stefgo/react-ui-components to v4.12.1 ([#10](https://github.com/stefgo/dns-provider-manager/issues/10)) ([73cddab](https://github.com/stefgo/dns-provider-manager/commit/73cddabef0e6eefd70b83b08213bcb29cb2df6e2))
+* **deps:** update node.js to v26 ([#7](https://github.com/stefgo/dns-provider-manager/issues/7)) ([fcb7694](https://github.com/stefgo/dns-provider-manager/commit/fcb769409a80e6bb215529529bff7677e9032c86))
+
+### Dependencies
+
+* **deps:** Bump minimatch from 11.0.9 to 11.0.13 ([#14](https://github.com/stefgo/dns-provider-manager/issues/14)) ([74266a9](https://github.com/stefgo/dns-provider-manager/commit/74266a971dc0b244f43a5aba96b053d8620e1ceb))
+
 ## 1.0.0 (2026-10-26)
 
 ### The first version
