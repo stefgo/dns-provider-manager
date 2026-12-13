@@ -47,3 +47,4 @@ Existing providers stay as they are; the database is updated by itself at the fi
 - `dotenv` 17.4.2 → 18.0.10
 - `node` image 22 → 26
 - `@stefgo/react-ui-components` 4.12.0 → 4.12.1
+- `@fastify/static` 10.1.12 → 11.0.0
