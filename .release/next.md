@@ -10,6 +10,14 @@ dev keeps the text; the stable release from main empties this file again.
 Nothing inside an HTML comment is published.
 -->
 
+### Dialogs answer to Return
+
+- **Confirmations can be answered from the keyboard.** Return confirms a question where
+  nothing is lost, such as writing a record again or taking over a value. Where records
+  are deleted, released, parked or taken off a provider, focus starts on Cancel, so Return
+  cancels and going ahead takes Tab first. Before, every dialog put the focus on its ×
+  button, and Return closed it.
+
 ### Fixed
 
 - **Escape in the second step of "Change sites" goes back** to the choice instead of
@@ -17,3 +25,7 @@ Nothing inside an HTML comment is published.
   are its two ways out.
 - **A site in a selection list is ticked with Space only.** Return ticked it too, which
   left the dialog around the list no way to save from the keyboard.
+
+### Dependency updates
+
+- `@stefgo/react-ui-components` 4.12.1 → 4.13.0
