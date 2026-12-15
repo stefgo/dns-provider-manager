@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { CheckCircle2, Circle, CircleMinus, Trash2 } from "lucide-react";
 import { ActionButton, FOCUS_RING, FieldLabel, cn } from "@stefgo/react-ui-components";
 import { ExpandButton, ItemBox, LinkButton } from "./ItemBox";
+import { isRowToggleKey } from "./multiSelectKeys";
 
 /** The details an item opens to, one `InfoRow` per line. */
 export const InfoGrid = ({ children }: { children: ReactNode }) => (
@@ -96,7 +97,7 @@ export const MultiSelectField = <T extends { id: string }>({
 
     if (alwaysOpen || isSelecting) {
         const onRowKey = (e: KeyboardEvent, item: T) => {
-            if (e.target !== e.currentTarget || (e.key !== " " && e.key !== "Enter")) return;
+            if (e.target !== e.currentTarget || !isRowToggleKey(e.key)) return;
             e.preventDefault();
             toggle(item);
         };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { DnsRecord, Provider, Site } from "@dpm/shared";
 import { Alert, Button, Modal, useToast } from "@stefgo/react-ui-components";
@@ -35,6 +35,8 @@ export const RecordSitesDialog = ({ records, sites, providers, onClose, onDone }
     const [error, setError] = useState<string | null>(null);
     const { mutateAsync: changeSites, isPending } = useChangeRecordSites();
     const { show } = useToast();
+    const backRef = useRef<HTMLButtonElement>(null);
+    const confirmRef = useRef<HTMLButtonElement>(null);
 
     const { add, remove } = siteChanges(states, initial);
     const preview = sitesChangePreview(records, sites, providers, add, remove);
@@ -56,26 +58,37 @@ export const RecordSitesDialog = ({ records, sites, providers, onClose, onDone }
         }
     };
 
+    const back = () => {
+        setError(null);
+        setConfirming(false);
+    };
+
     if (confirming) {
+        // The second step is a question about the first, so leaving it -- by Escape or beside
+        // it -- goes back to the choice rather than throwing it away. It has no ×: that would
+        // have to mean the same, and an × that does not close is a surprise.
         return (
             <Modal
+                // Its own key: the same Modal in the same place would be kept, and focus with
+                // it on the button that sits where "Save" was -- the confirmation, one Return
+                // away from a change that may take records off providers.
+                key="confirm"
                 isOpen
-                onClose={onClose}
+                onClose={back}
+                // Like any confirmation: Return goes ahead where nothing is lost, and goes
+                // back where records are parked or taken off a provider.
+                initialFocus={confirmation.variant === "danger" ? backRef : confirmRef}
+                closeOnEscape={!isPending}
+                closeOnOverlayClick={!isPending}
+                hideCloseButton
                 size="lg"
                 title={confirmation.title}
                 footer={
                     <div className="flex justify-end gap-3">
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
-                                setError(null);
-                                setConfirming(false);
-                            }}
-                            disabled={isPending}
-                        >
+                        <Button ref={backRef} variant="secondary" onClick={back} disabled={isPending}>
                             Back
                         </Button>
-                        <Button variant={confirmation.variant} onClick={submit} isLoading={isPending} disabled={isPending}>
+                        <Button ref={confirmRef} variant={confirmation.variant} onClick={submit} isLoading={isPending} disabled={isPending}>
                             {confirmation.confirmLabel}
                         </Button>
                     </div>
@@ -95,10 +108,15 @@ export const RecordSitesDialog = ({ records, sites, providers, onClose, onDone }
 
     return (
         <Modal
+            key="choose"
             isOpen
             onClose={onClose}
             size="lg"
             title={`Change sites of ${plural(records.length, "record")}`}
+            // Return is "Save", from any row -- Space ticks one -- once something changed.
+            onEnter={() => {
+                if (preview.changed > 0) setConfirming(true);
+            }}
             footer={
                 <div className="flex justify-end gap-3">
                     <Button variant="secondary" onClick={onClose}>
