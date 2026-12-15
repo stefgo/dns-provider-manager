@@ -1,3 +1,39 @@
+## [1.2.0](https://github.com/stefgo/dns-provider-manager/compare/v1.1.0...v1.2.0) (2026-12-15)
+
+### Dialogs answer to Return
+
+- **Confirmations can be answered from the keyboard.** Return confirms a question where
+  nothing is lost, such as writing a record again or taking over a value. Where records
+  are deleted, released, parked or taken off a provider, focus starts on Cancel, so Return
+  cancels and going ahead takes Tab first. Before, every dialog put the focus on its ×
+  button, and Return closed it.
+- **"Adopt" and "Change sites" take Return.** Return adopts the entries into the chosen
+  site, and in "Change sites" it saves the choice. The question that follows behaves like
+  any confirmation: Return goes ahead where nothing is lost, and goes back where records
+  would be parked or taken off a provider.
+
+### Fixed
+
+- **Escape in the second step of "Change sites" goes back** to the choice instead of
+  closing the dialog and losing it. That step has no × anymore; Back and the confirmation
+  are its two ways out.
+- **A site in a selection list is ticked with Space only.** Return ticked it too, which
+  left the dialog around the list no way to save from the keyboard.
+
+### Dependency updates
+
+- `@stefgo/react-ui-components` 4.12.1 → 4.13.0
+
+### Features
+
+* Answer to Return in the adopt and change-sites dialogs ([14bda7f](https://github.com/stefgo/dns-provider-manager/commit/14bda7f9a5325eb671b8d9914e7d123e4df6d381))
+
+### Bug Fixes
+
+* **deps:** update dependency @stefgo/react-ui-components to v4.13.0 ([5a9dd43](https://github.com/stefgo/dns-provider-manager/commit/5a9dd433df1a84252c26721c1297d84e496357b0))
+* Go back from the confirmation step of "Change sites" on Escape ([8bb7de2](https://github.com/stefgo/dns-provider-manager/commit/8bb7de22c0a1200b581b488e09375f439264cf8c))
+* Tick a row of a selection list with Space only ([d268813](https://github.com/stefgo/dns-provider-manager/commit/d268813e00e249c85b53303bc4b0b314ad612932))
+
 ## [1.1.0](https://github.com/stefgo/dns-provider-manager/compare/v1.0.0...v1.1.0) (2026-12-13)
 
 ### Read the status from elsewhere
