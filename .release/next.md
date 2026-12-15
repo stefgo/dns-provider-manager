@@ -17,6 +17,10 @@ Nothing inside an HTML comment is published.
   are deleted, released, parked or taken off a provider, focus starts on Cancel, so Return
   cancels and going ahead takes Tab first. Before, every dialog put the focus on its ×
   button, and Return closed it.
+- **"Adopt" and "Change sites" take Return.** Return adopts the entries into the chosen
+  site, and in "Change sites" it saves the choice. The question that follows behaves like
+  any confirmation: Return goes ahead where nothing is lost, and goes back where records
+  would be parked or taken off a provider.
 
 ### Fixed
 

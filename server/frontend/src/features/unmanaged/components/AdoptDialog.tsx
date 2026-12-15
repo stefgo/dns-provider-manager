@@ -53,6 +53,11 @@ export const AdoptDialog = ({ entries, sites, providers, onClose, onDone }: Adop
             onClose={onClose}
             title={`Adopt ${plural(entries.length, "entry", "entries")}`}
             description={`From ${providerNames.join(", ")}. They become records of dpm; the entries there stay as they are.`}
+            // Return adopts into the site in the select, which starts on the first one that
+            // fits -- the same check as the button.
+            onEnter={() => {
+                if (siteId && !isPending) void submit();
+            }}
             footer={
                 <div className="flex justify-end gap-3">
                     <Button variant="secondary" onClick={onClose}>
