@@ -56,23 +56,27 @@ export const RecordSitesDialog = ({ records, sites, providers, onClose, onDone }
         }
     };
 
+    const back = () => {
+        setError(null);
+        setConfirming(false);
+    };
+
     if (confirming) {
+        // The second step is a question about the first, so leaving it -- by Escape or beside
+        // it -- goes back to the choice rather than throwing it away. It has no ×: that would
+        // have to mean the same, and an × that does not close is a surprise.
         return (
             <Modal
                 isOpen
-                onClose={onClose}
+                onClose={back}
+                closeOnEscape={!isPending}
+                closeOnOverlayClick={!isPending}
+                hideCloseButton
                 size="lg"
                 title={confirmation.title}
                 footer={
                     <div className="flex justify-end gap-3">
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
-                                setError(null);
-                                setConfirming(false);
-                            }}
-                            disabled={isPending}
-                        >
+                        <Button variant="secondary" onClick={back} disabled={isPending}>
                             Back
                         </Button>
                         <Button variant={confirmation.variant} onClick={submit} isLoading={isPending} disabled={isPending}>

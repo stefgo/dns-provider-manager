@@ -9,3 +9,9 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Fixed
+
+- **Escape in the second step of "Change sites" goes back** to the choice instead of
+  closing the dialog and losing it. That step has no × anymore; Back and the confirmation
+  are its two ways out.
