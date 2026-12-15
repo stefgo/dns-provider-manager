@@ -15,3 +15,5 @@ Nothing inside an HTML comment is published.
 - **Escape in the second step of "Change sites" goes back** to the choice instead of
   closing the dialog and losing it. That step has no × anymore; Back and the confirmation
   are its two ways out.
+- **A site in a selection list is ticked with Space only.** Return ticked it too, which
+  left the dialog around the list no way to save from the keyboard.
