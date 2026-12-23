@@ -11,3 +11,4 @@ export * from "./activityLevelOverrides.js";
 export * from "./webhookTemplate.js";
 export * from "./dnsFindings.js";
 export * from "./statusReport.js";
+export * from "./configSyntax.js";
