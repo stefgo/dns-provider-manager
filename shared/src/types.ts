@@ -59,6 +59,7 @@ import {
     ClusterNodeViewSchema,
     ClusterLinkViewSchema,
     ClusterStatusSchema,
+    ClusterHoldSchema,
     ClusterPreviewSchema,
 } from "./responses.js";
 
@@ -192,6 +193,7 @@ export type ConfigArea = (typeof CONFIG_AREAS)[number];
 export type ConfigLinkStatus = (typeof CONFIG_LINK_STATUSES)[number];
 export type ClusterLinkView = z.infer<typeof ClusterLinkViewSchema>;
 export type ClusterStatus = z.infer<typeof ClusterStatusSchema>;
+export type ClusterHold = z.infer<typeof ClusterHoldSchema>;
 export type ClusterPreview = z.infer<typeof ClusterPreviewSchema>;
 export type ProviderZone = z.infer<typeof ProviderZoneViewSchema>;
 export type ProviderTestRequest = z.input<typeof ProviderTestRequestSchema>;

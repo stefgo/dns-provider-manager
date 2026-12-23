@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFindings, dnsStatus, providerCount } from "./dnsFindings.js";
+import { buildFindings, describeHold, dnsStatus, providerCount } from "./dnsFindings.js";
 import type { DnsRecord, PendingRemoval, Provider, RecordLinkView, Site } from "./types.js";
 
 // The shapes these tests build, each with what it does not care about filled in -- as the
@@ -100,6 +100,14 @@ describe("buildFindings", () => {
                 target: { kind: "records-problems" },
             },
         ]);
+    });
+});
+
+describe("describeHold", () => {
+    it("says how much is gone, in words that fit the number", () => {
+        expect(describeHold({ lost: 1, before: 1 }, "A")).toBe("The only entry is gone at A");
+        expect(describeHold({ lost: 7, before: 7 }, "A")).toBe("All 7 entries are gone at A");
+        expect(describeHold({ lost: 6, before: 9 }, "A")).toBe("6 of 9 entries are gone at A");
     });
 });
 

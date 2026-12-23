@@ -14,6 +14,7 @@ import {
     nodeRows,
     putNode,
     removeNode,
+    syncOutcome,
     type NodeDraft,
 } from "./clusterForm";
 
@@ -117,6 +118,7 @@ describe("the status of a cluster", () => {
         areas: ["rewrites", "general"],
         pausedError,
         lastRunAt: null,
+        held: [],
         links,
     });
     const link = (nodeId: string, area: "rewrites" | "general", state: "in_sync" | "pending" | "error") => ({
@@ -141,6 +143,12 @@ describe("the status of a cluster", () => {
         expect(clusterBadge(status([link("2", "rewrites", "in_sync"), link("2", "general", "pending")]))?.label).toBe("Nodes waiting");
         expect(clusterBadge(status([link("2", "general", "error"), link("2", "rewrites", "pending")]))?.label).toBe("Nodes failed");
         expect(clusterBadge(status([link("2", "general", "error")], "down"))?.label).toBe("Paused");
+    });
+
+    it("says that an area is held back, in the list and after a run", () => {
+        const held = { ...status([link("2", "general", "in_sync")]), held: [{ area: "rewrites" as const, lost: 6, before: 6 }] };
+        expect(clusterBadge(held)?.label).toBe("Held back");
+        expect(syncOutcome("c", held)).toMatchObject({ variant: "warning", title: "c: held back", description: "DNS rewrites not written" });
     });
 });
 

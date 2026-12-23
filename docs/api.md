@@ -652,6 +652,7 @@ a [provider](#-providers). See [AdGuard Home Clusters](clusters.md) for how a ru
     "areas": ["rewrites", "general", "clients"],
     "pausedError": null,
     "lastRunAt": "2026-11-01T12:05:00.000Z",
+    "held": [{ "area": "rewrites", "lost": 12, "before": 15 }],
     "links": [
         {
             "nodeId": "95a0…",
@@ -671,7 +672,9 @@ could not be read on the last run, `null` while it could. `lastRunAt` is when th
 ran, whether it wrote anything or found the primary down; `null` before its first run. A link
 is one area at one node besides the primary; its `status` is `in_sync`, `pending` (not reached
 yet, new, or a write of a record did not reach it), `error` (writing failed, or the node cannot
-take the area — with `error`) or `paused` (the primary could not be read). `syncedAt` is when
+take the area — with `error`) or `paused` (the primary could not be read, or the area is held back).
+`held` lists the areas a run does not copy because the primary lost too much of them since the
+last run: `lost` of the `before` entries it had. It is empty most of the time. `syncedAt` is when
 the node last came to hold what the primary holds. An area not run since it was chosen has no
 link yet.
 
@@ -727,6 +730,13 @@ cluster.
 
 `POST /api/v1/providers/:providerId/cluster/run` runs the cluster at once — after the run or the
 writes under way at it — and answers its status afterwards.
+
+### Apply An Area Held Back
+
+`POST /api/v1/providers/:providerId/cluster/apply` with `{ "areas": ["rewrites"] }` runs the cluster
+and writes what the primary holds of these areas to the other nodes although they are held back,
+and answers the status afterwards. **409** when one of them is not held back (any more), **404** for
+a provider that is no cluster.
 
 ### Sync Every Cluster Now
 
@@ -937,7 +947,7 @@ what the server did by itself.
 | `record.adopted` | `info` | `recordId`, `providerId` | `user`, `name`, `type`, `value`, `sites`, `provider`, `merged` |
 | `record.adoption` | `info` | `siteId` | `user`, `count`, `site`, `providers` — heads the `record.adopted` of one adoption of more than one record; they share its `correlationId` |
 | `record.sites_change` | `info` | — | `user`, `count`, `added`, `removed` (site names) — heads the `record.changed` of one [change of the sites of several records](#change-the-sites-of-several-records) that changed more than one; they share its `correlationId` |
-| `record.written` | `trace`, `info` | `recordId`, `providerId` | `name`, `type`, `value`, `provider`, `action` (`created`, `updated`, `deleted`) — one write at a provider; `info` when it worked after a failure. Shares the `correlationId` of the change that caused it |
+| `record.written` | `trace`, `info` | `recordId`, `providerId` | `name`, `type`, `value`, `provider`, `action` (`created`, `updated`, `deleted`) — one write at a provider; `info` when it worked after a failure, and always for `deleted`. Shares the `correlationId` of the change that caused it |
 | `record.write_failed` | `error` | `recordId`, `providerId` | `name`, `type`, `value`, `provider`, `action`, `error` — when a write that worked fails, or fails for another reason |
 | `record.drift` | `warning` | `recordId`, `providerId` | `name`, `type`, `value`, `provider`, `change` (`changed`, `missing`, `disabled`), `observed` (what the provider holds, as text) — found by a reading |
 | `record.corrected` | `info` | `recordId`, `providerId` | `name`, `type`, `value`, `provider`, and `user` — or `auto: true` when the provider corrects drift by itself |
@@ -945,10 +955,11 @@ what the server did by itself.
 | `record.released` | `info` | `recordId` | `user`, `name`, `type`, `value`, `sites`, `providers` — the record was given up; `providers` are those left holding it |
 | `provider.unreachable` | `warning` | `providerId` | `name`, `providerType`, `error` — once, when a provider that answered stops answering |
 | `provider.recovered` | `info` | `providerId` | `name`, `providerType` — when it answers again |
-| `cluster.propagated` | `info` | `providerId` (the cluster) | `cluster`, `primary`, `areas` (names of the areas written), `nodes` (the nodes written to), `steps` — what changed at the primary, or what a node that was behind got, a sentence each; one per run that wrote to a node |
+| `cluster.propagated` | `info` | `providerId` (the cluster) | `cluster`, `primary`, `areas` (names of the areas written), `nodes` (the nodes written to), `steps` — what changed at the primary, or what a node that was behind got, a sentence each; one per run that wrote to a node. With `user` when somebody applied an area held back |
 | `cluster.corrected` | `warning` | `providerId` | `cluster`, `primary`, `node`, `areas`, `steps` — a change made at a node was written over; one per node and run |
 | `cluster.write_failed` | `error` | `providerId` | `cluster`, `node`, `area`, `error` — when writing an area to a node fails, or fails for another reason |
 | `cluster.paused` / `cluster.resumed` | `warning` / `info` | `providerId` | `cluster`, `primary`, `error` — when the primary stops answering, and when it answers again |
+| `cluster.held` | `warning` | `providerId` | `cluster`, `primary`, `area`, `lost`, `before`, `error` — when an area is held back because the primary lost too much of it; once, not on every run |
 | `cluster.primary_changed` | `info` | `providerId` | `user`, `cluster`, `from`, `to` — another node was made the primary |
 | `scheduler.failed` | `error` | — | `scheduler`, `trigger`, `error` |
 

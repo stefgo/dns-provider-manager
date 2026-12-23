@@ -23,6 +23,7 @@ describe("recordTargets", () => {
             ],
             skipped: [],
             refusal: null,
+            zoneless: [],
         });
     });
 
@@ -62,12 +63,25 @@ describe("recordTargets", () => {
             targets: [],
             skipped: [{ providerId: "cf", reason: "Its zones have not been read yet" }],
             refusal: null,
+            zoneless: [{ providerId: "cf", reason: "Its zones have not been read yet" }],
         });
     });
 
     it("goes nowhere from a site without providers, and is not refused for it", () => {
         const sites = [{ id: "s", name: "empty", providerIds: [] }];
-        expect(recordTargets({ name: "app.example.com", siteIds: ["s"] }, sites, [])).toEqual({ targets: [], skipped: [], refusal: null });
+        expect(recordTargets({ name: "app.example.com", siteIds: ["s"] }, sites, [])).toEqual({ targets: [], skipped: [], refusal: null, zoneless: [] });
+    });
+
+    it("tells a provider that lacks the zone from one another provider of the site took over from", () => {
+        const providers = [cloudflare("a", ["example.com"]), cloudflare("b", ["lab.example.com"]), cloudflare("c", ["other.org"])];
+        const all = [{ id: "s", name: "external", providerIds: ["a", "b", "c"] }];
+        expect(recordTargets({ name: "x.lab.example.com", siteIds: ["s"] }, all, providers).zoneless).toEqual([]);
+        expect(recordTargets({ name: "x.example.net", siteIds: ["s"] }, all, providers).zoneless.map((z) => z.providerId)).toEqual(["a", "b", "c"]);
+        // In another site it is alone and has no zone for the name: that is enough to keep it.
+        const two = [all[0], { id: "t", name: "two", providerIds: ["c"] }];
+        expect(recordTargets({ name: "x.lab.example.com", siteIds: ["s", "t"] }, two, providers).zoneless).toEqual([
+            { providerId: "c", reason: "x.lab.example.com lies in none of the zones c uses now" },
+        ]);
     });
 
     it("joins the targets of several sites, and drops a skip another site made a target", () => {

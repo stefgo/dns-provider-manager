@@ -623,6 +623,14 @@ export const ProviderTestRequestSchema = z.object({
 });
 
 /**
+ * `POST /api/v1/providers/:providerId/cluster/apply`: the areas held back that are to be
+ * written to the other nodes all the same.
+ */
+export const ClusterApplyRequestSchema = z.object({
+    areas: z.array(z.enum(CONFIG_AREAS)).min(1, { error: "Name at least one area" }),
+});
+
+/**
  * `POST /api/v1/records/preview`: what saving a record as the editor holds it would do at each
  * provider, or what deleting the stored record `id` would. Changes nothing.
  */

@@ -47,6 +47,12 @@ const sameGroup = (a: readonly Rewrite[], b: readonly Rewrite[]) => a.length ===
 
 const named = (r: Pick<Rewrite, "domain" | "answer">) => `${r.domain} → ${r.answer}`;
 
+/** `state` without one rewrite and its repeats: what a baseline is once dpm took it away itself. */
+export const withoutRewrite = (state: RewritesState, gone: Pick<Rewrite, "domain" | "answer">): RewritesState => ({
+    ...state,
+    rewrites: state.rewrites.filter((r) => keyOf(r) !== keyOf(gone)),
+});
+
 export const rewritesArea: ConfigAreaSync<AdGuardApi, RewritesState, RewritesStep> = {
     area: "rewrites",
     // The oldest version dpm writes rewrites to at all (`MIN_VERSION`).
@@ -73,6 +79,9 @@ export const rewritesArea: ConfigAreaSync<AdGuardApi, RewritesState, RewritesSte
         }
         return state;
     },
+
+    /** By domain: an address that changed is not a rewrite lost. */
+    entries: (state) => state.rewrites.map((r) => r.domain),
 
     diff(target, current) {
         const deletes: RewritesStep[] = [];

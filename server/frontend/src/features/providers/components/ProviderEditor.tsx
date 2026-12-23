@@ -295,7 +295,7 @@ const ProviderEditor = ({ provider }: { provider: Provider | null }) => {
                                 { value: "all", label: "All zones the token sees" },
                                 { value: "selected", label: "Selected zones" },
                             ]}
-                            hint="A zone is used by one provider only. Ticking a zone here takes it over from one that merely sees it."
+                            hint="A zone is used by one provider only. Ticking a zone here takes it over from one that merely sees it; records that one wrote there stay."
                         />
                     </div>
                 )}

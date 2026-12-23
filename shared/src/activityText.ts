@@ -115,7 +115,7 @@ export function activityMessage(event: ActivityRecord): string {
             return `Provider ${str(event, "name") ?? "?"} can be read again`;
         case "cluster.propagated": {
             const to = strings(event.data?.nodes);
-            return `Changes at ${str(event, "primary") ?? "the primary"} copied to ${to.length > 0 ? to.join(", ") : "the other nodes"} (cluster ${str(event, "cluster") ?? "?"})`;
+            return `Changes at ${str(event, "primary") ?? "the primary"} copied to ${to.length > 0 ? to.join(", ") : "the other nodes"} (cluster ${str(event, "cluster") ?? "?"})${by(event)}`;
         }
         case "cluster.corrected":
             return `Changes at ${str(event, "node") ?? "a node"} written over with what ${str(event, "primary") ?? "the primary"} holds (cluster ${str(event, "cluster") ?? "?"})`;
@@ -127,6 +127,8 @@ export function activityMessage(event: ActivityRecord): string {
             return `Cluster ${str(event, "cluster") ?? "?"} paused: its primary ${str(event, "primary") ?? "?"} cannot be read`;
         case "cluster.resumed":
             return `Cluster ${str(event, "cluster") ?? "?"} resumed: its primary ${str(event, "primary") ?? "?"} can be read again`;
+        case "cluster.held":
+            return `${str(event, "area") ?? "Configuration"} of cluster ${str(event, "cluster") ?? "?"} held back: too much is gone at its primary ${str(event, "primary") ?? "?"}`;
         case "cluster.primary_changed": {
             const from = str(event, "from");
             const to = str(event, "to") ?? "?";

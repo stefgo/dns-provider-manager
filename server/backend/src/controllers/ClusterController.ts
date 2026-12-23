@@ -1,5 +1,5 @@
 import { FastifyReply, FastifyRequest } from "fastify";
-import { ProviderTestRequestSchema, firstIssue } from "@dpm/shared";
+import { ClusterApplyRequestSchema, ProviderTestRequestSchema, firstIssue } from "@dpm/shared";
 import { ClusterSyncService } from "../services/ClusterSyncService.js";
 import { RequestError } from "../services/RequestError.js";
 import { serviceReply } from "./serviceReply.js";
@@ -23,6 +23,17 @@ export class ClusterController {
         if (!ClusterSyncService.status(request.params.providerId)) return reply.code(404).send({ error: "Cluster not found" });
         await ClusterSyncService.runCluster(request.params.providerId);
         return ClusterSyncService.status(request.params.providerId);
+    }
+
+    /** "Apply anyway": writes areas that are held back, and answers how the cluster stands after. */
+    static async apply(request: WithId, reply: FastifyReply) {
+        const parsed = ClusterApplyRequestSchema.safeParse(request.body);
+        if (!parsed.success) return reply.code(400).send({ error: firstIssue(parsed.error) });
+        const { providerId } = request.params;
+        return serviceReply(reply, async () => {
+            await ClusterSyncService.applyHeld(providerId, parsed.data.areas, request.user.username);
+            return ClusterSyncService.status(providerId);
+        });
     }
 
     /** "Check": how every node differs from the primary now. Reads only; changes nothing. */

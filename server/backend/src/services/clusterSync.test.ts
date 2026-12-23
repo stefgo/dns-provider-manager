@@ -24,10 +24,12 @@ const world = vi.hoisted(() => ({
     refusing: new Set<string>(),
     writes: [] as string[],
     versions: new Map<string, string>(),
+    /** What the client of a stored cluster was last made with. */
+    access: null as { onRemoved?: (rewrite: { domain: string; answer: string }) => void } | null,
 }));
 
 vi.mock("../providers/clients.js", () => ({
-    clientFor: () => ({ zoned: false, listZones: async () => [], listRecords: async () => [], close: async () => undefined }),
+    clientFor: (access: typeof world.access) => (world.access = access) && ({ zoned: false, listZones: async () => [], listRecords: async () => [], close: async () => undefined }),
     adguardApiFor: (node: { name: string }) => ({
         name: node.name,
         version: async () => {
@@ -56,6 +58,7 @@ vi.mock("../providers/configAreas.js", () => {
                 store.set(api.name, names);
             }
         },
+        entries: (names: string[]) => names,
         describe: (names: string[]) => `${area} set to ${names.join(", ")}`,
     });
     const general = {
@@ -91,9 +94,10 @@ vi.mock("../providers/configAreas.js", () => {
 import db from "../core/Database.js";
 import { ProviderInputSchema, type Provider } from "@dpm/shared";
 import { ProviderRepository } from "../repositories/ProviderRepository.js";
+import { ClusterRepository } from "../repositories/ClusterRepository.js";
 import { ClusterSyncService } from "./ClusterSyncService.js";
 import { ProviderService } from "./ProviderService.js";
-import { clusterNodeAccess } from "./providerAccess.js";
+import { clusterNodeAccess, storedClient } from "./providerAccess.js";
 
 type ClusterProvider = Extract<Provider, { type: "adguard-cluster" }>;
 type NodeInput = { id?: string; name: string; primary?: boolean; secret?: string };
@@ -367,6 +371,63 @@ describe("a run", () => {
         world.refusing.add("B");
         world.general.set("A", { cache: 2, ttl: 10 });
         expect(await ClusterSyncService.run("manual")).toEqual({ clusters: 1, written: 1, failed: 1 });
+    });
+});
+
+describe("a primary that lost its entries", () => {
+    /** `threeNodes`, the primary set up anew without its data after the first run. */
+    async function emptied() {
+        const cluster = await threeNodes();
+        world.rewrites.set("A", []);
+        await ClusterSyncService.runCluster(cluster.id);
+        return cluster;
+    }
+
+    it("does not empty the other nodes, says so once, and keeps the other areas going", async () => {
+        const cluster = await emptied();
+        world.general.set("A", { cache: 9, ttl: 10 });
+        await ClusterSyncService.runCluster(cluster.id);
+        expect([world.rewrites.get("B"), world.rewrites.get("C")]).toEqual([["nas.lan"], ["nas.lan"]]);
+        expect(world.general.get("B")).toEqual({ cache: 9, ttl: 10 });
+        expect(ClusterSyncService.status(cluster.id)!.held).toEqual([{ area: "rewrites", lost: 1, before: 1 }]);
+        expect(linkOf(cluster, "B", "rewrites")).toMatchObject({ status: "paused", error: "Held back: The only entry is gone at A" });
+        expect(events("cluster.held")).toMatchObject([{ level: "warning", data: { primary: "A", area: "DNS rewrites", lost: 1, before: 1 } }]);
+    });
+
+    it("lets go by itself once the entries are back", async () => {
+        const cluster = await emptied();
+        world.rewrites.set("A", ["nas.lan"]);
+        await ClusterSyncService.runCluster(cluster.id);
+        expect(ClusterSyncService.status(cluster.id)!.held).toEqual([]);
+        expect(linkOf(cluster, "B", "rewrites")?.status).toBe("in_sync");
+        expect(world.writes).toEqual([]);
+    });
+
+    it("writes it once somebody says so, names them, and refuses to do it twice", async () => {
+        const cluster = await emptied();
+        await ClusterSyncService.applyHeld(cluster.id, ["rewrites"], USER);
+        expect([world.rewrites.get("B"), world.rewrites.get("C")]).toEqual([[], []]);
+        expect(ClusterSyncService.status(cluster.id)!.held).toEqual([]);
+        expect(events("cluster.propagated")).toMatchObject([{ data: { user: USER, nodes: ["B", "C"] } }]);
+        await expect(ClusterSyncService.applyHeld(cluster.id, ["rewrites"], USER)).rejects.toMatchObject({ status: 409 });
+        await expect(ClusterSyncService.applyHeld("nope", ["rewrites"], USER)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it("fills it again from another node that is made the primary", async () => {
+        const cluster = await emptied();
+        save(cluster, [{ name: "A" }, { name: "B", primary: true }, { name: "C" }]);
+        await ClusterSyncService.runCluster(cluster.id);
+        expect(world.rewrites.get("A")).toEqual(["nas.lan"]);
+        expect(ClusterSyncService.status(cluster.id)!.held).toEqual([]);
+    });
+
+    it("does not miss a rewrite dpm removed at the primary itself", async () => {
+        const cluster = await threeNodes();
+        const rewrites = [{ domain: "nas.lan", answer: "10.0.0.1" }, { domain: "tv.lan", answer: "10.0.0.2" }];
+        ClusterRepository.saveBaseline(cluster.id, "rewrites", { state: { rewrites }, hash: "h" });
+        storedClient(ProviderRepository.findById(cluster.id)!);
+        world.access!.onRemoved!(rewrites[0]);
+        expect(ClusterRepository.baseline(cluster.id, "rewrites")!.state).toEqual({ rewrites: [rewrites[1]] });
     });
 });
 

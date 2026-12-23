@@ -58,6 +58,8 @@ function filterListsArea(area: "blocklists" | "allowlists"): ConfigAreaSync<AdGu
             return { lists: listsOf(whitelist ? status.whitelist_filters : status.filters) };
         },
 
+        entries: (state) => state.lists.map((list) => list.url),
+
         diff(target, current) {
             const wanted = new Map(target.lists.map((list) => [list.url, list]));
             const held = new Map(current.lists.map((list) => [list.url, list]));

@@ -299,6 +299,51 @@ describe("moving and deleting", () => {
     });
 });
 
+describe("a zone that is missing", () => {
+    async function written(others: string[] = []) {
+        const cf = cloudflare("Cloudflare");
+        await read(cf.id);
+        const external = site("external", [cf.id, ...others]);
+        return { cf, external, record: await RecordService.create(fields([external.id]), USER) };
+    }
+
+    it("deletes nothing, says why, and carries on once the zone is back", async () => {
+        const { cf, record } = await written();
+        ProviderZoneRepository.replace(cf.id, [{ id: "z2", name: "other.org" }]);
+        world.readings.set(cf.id, []);
+        await SyncService.afterReading(cf.id);
+        expect(values(cf.id)).toEqual(["192.168.1.10"]);
+        const view = SyncService.view(record.id)!;
+        expect(view.links).toMatchObject([
+            { status: "pending", error: "app.example.com lies in none of the zones Cloudflare uses now; what it holds stays there" },
+        ]);
+        expect(view.skipped).toEqual([]);
+
+        ProviderZoneRepository.replace(cf.id, [{ id: "z1", name: "example.com" }]);
+        await read(cf.id);
+        expect(statuses(SyncService.view(record.id))).toEqual({ [cf.id]: "in_sync" });
+        expect(world.calls.filter((c) => c.includes("delete"))).toEqual([]);
+    });
+
+    it("does not keep the record from leaving another provider", async () => {
+        const ag = adguard("AdGuard");
+        await read(ag.id);
+        const { cf, external } = await written([ag.id]);
+        ProviderZoneRepository.replace(cf.id, []);
+        SiteService.update(external.id, SiteInputSchema.parse({ name: "external", providerIds: [cf.id] }), USER);
+        await vi.waitFor(() => expect(values(ag.id)).toEqual([]));
+        expect(values(cf.id)).toEqual(["192.168.1.10"]);
+    });
+
+    it("still removes a record that is deleted, and says so in the activity", async () => {
+        const { cf, record } = await written();
+        ProviderZoneRepository.replace(cf.id, []);
+        await RecordService.delete(record.id, USER);
+        expect(values(cf.id)).toEqual([]);
+        expect(ActivityRepository.list(0).find((e) => e.kind === "record.written" && e.data?.action === "deleted")?.level).toBe("info");
+    });
+});
+
 describe("drift", () => {
     async function written() {
         const ag1 = adguard("AdGuard 1");

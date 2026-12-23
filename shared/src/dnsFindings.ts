@@ -1,5 +1,5 @@
 import { CONFIG_AREA_LABELS } from "./constants.js";
-import type { ClusterStatus, DnsRecord, PendingRemoval, Provider, RecordLinkView, Site } from "./types.js";
+import type { ClusterHold, ClusterStatus, DnsRecord, PendingRemoval, Provider, RecordLinkView, Site } from "./types.js";
 
 /**
  * What needs a look across the providers right now, as the dashboard's "Needs attention"
@@ -16,6 +16,14 @@ import type { ClusterStatus, DnsRecord, PendingRemoval, Provider, RecordLinkView
 /** A count with its noun: "1 record", "3 records". `many` for nouns without a plain -s plural. */
 export const plural = (count: number, one: string, many = `${one}s`): string =>
     `${count} ${count === 1 ? one : many}`;
+
+/** What an area held back says: how much of it the primary lost since the last run. */
+export const describeHold = ({ lost, before }: Pick<ClusterHold, "lost" | "before">, primary: string): string =>
+    lost < before
+        ? `${lost} of ${plural(before, "entry", "entries")} are gone at ${primary}`
+        : before === 1
+            ? `The only entry is gone at ${primary}`
+            : `All ${before} entries are gone at ${primary}`;
 
 /** The name of a provider, or its id while the list has not arrived. */
 export const providerName = (id: string, providers: readonly Pick<Provider, "id" | "name">[]) =>
@@ -43,6 +51,7 @@ const FINDING_TYPES = [
     "site-without-provider",
     "cluster-node-failed",
     "cluster-paused",
+    "cluster-held",
     "cluster-node-unreachable",
 ] as const;
 
@@ -275,7 +284,7 @@ export function buildFindings({ records, providers, sites, removals, clusters = 
 
 /**
  * What keeping an AdGuard Home cluster alike needs a look for: a node that could not be
- * written to -- one line per node, naming the areas --, a node that is not reachable, and a
+ * written to -- one line per node, naming the areas --, an area held back, a node that is not reachable, and a
  * primary that answers but cannot give an area. A primary that cannot be reached at all is the
  * cluster's own "not reachable" finding already.
  */
@@ -296,6 +305,16 @@ function clusterFindings(statuses: readonly ClusterStatus[], providers: readonly
                 target,
             });
             continue;
+        }
+        for (const hold of status.held) {
+            const primary = status.primaryNodeId ? nodeName(status.primaryNodeId) : "its primary";
+            found.push({
+                id: `cluster-held:${cluster.id}:${hold.area}`,
+                type: "cluster-held",
+                severity: "warning",
+                text: withReason(`${CONFIG_AREA_LABELS[hold.area]} of cluster ${cluster.name} are held back`, describeHold(hold, primary)),
+                target,
+            });
         }
         const failed = new Map<string, ClusterStatus["links"]>();
         for (const link of status.links) {

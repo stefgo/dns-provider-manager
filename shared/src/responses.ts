@@ -437,6 +437,18 @@ export const ClusterLinkViewSchema = z.object({
 });
 
 /**
+ * An area a run holds back: the primary lost so much of it since the last run that copying it
+ * would empty the other nodes. Nothing of it is written until somebody says so.
+ */
+export const ClusterHoldSchema = z.object({
+    area: z.enum(CONFIG_AREAS),
+    /** How many of the entries the primary held are gone. */
+    lost: z.number().int(),
+    /** How many it held. */
+    before: z.number().int(),
+});
+
+/**
  * `GET /api/v1/providers/:providerId/cluster`, and one element of `GET /api/v1/clusters`: how
  * a cluster's nodes stand against its primary, area by area.
  */
@@ -448,6 +460,8 @@ export const ClusterStatusSchema = z.object({
     pausedError: z.string().nullable(),
     /** When the cluster was last run, whatever it wrote; null before its first run. */
     lastRunAt: z.string().nullable(),
+    /** The areas held back until `POST …/cluster/apply`; empty most of the time. */
+    held: z.array(ClusterHoldSchema),
     links: z.array(ClusterLinkViewSchema),
 });
 

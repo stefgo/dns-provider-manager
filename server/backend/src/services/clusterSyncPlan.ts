@@ -61,6 +61,8 @@ export type CopyAction =
 export type AreaPlan =
     /** The primary could not be read: nothing is compared or written, the copies keep what they hold. */
     | { kind: "paused"; error: string }
+    /** The primary lost too much since the last run: nothing is written until somebody says so. */
+    | ({ kind: "held" } & Loss)
     | {
           kind: "run";
           /** What every copy is to hold, and the baseline from now on. */
@@ -69,6 +71,29 @@ export type AreaPlan =
           propagated: boolean;
           copies: CopyAction[];
       };
+
+/** How much of a list is gone. */
+export interface Loss {
+    lost: number;
+    before: number;
+}
+
+/** Below this many entries gone, a list that is not empty is taken for somebody tidying up. */
+const HOLD_FROM = 5;
+
+/**
+ * Whether the primary lost so much of a list that copying it needs a word from somebody: all of
+ * it, or at least `HOLD_FROM` entries that are at least half of it. An instance set up anew
+ * without its data answers with empty lists as well as one that was emptied on purpose, and
+ * nothing it sends tells the two apart.
+ */
+export function heavyLoss(before: readonly string[], now: readonly string[]): Loss | null {
+    const held = new Set(before);
+    const left = new Set(now);
+    const lost = [...held].filter((entry) => !left.has(entry)).length;
+    if (lost === 0) return null;
+    return left.size === 0 || (lost >= HOLD_FROM && lost * 2 >= held.size) ? { lost, before: held.size } : null;
+}
 
 export function planArea({ baselineHash, primary, copies }: AreaPlanInput): AreaPlan {
     if (!primary.ok) return { kind: "paused", error: primary.error };
@@ -111,10 +136,12 @@ export interface PreparedArea {
  * the primary. Pure; `planArea` decides, this prepares its input.
  */
 export function prepareArea(
-    sync: Pick<ConfigAreaSync<unknown, unknown, unknown>, "diff" | "describe">,
+    sync: Pick<ConfigAreaSync<unknown, unknown, unknown>, "diff" | "describe" | "entries">,
     primary: AreaState,
     baselineState: unknown | null,
     copies: readonly { nodeId: string; area: AreaState; writtenHash: string | null; lastStatus: ConfigLinkStatus | null }[],
+    /** Somebody said that what the primary lost is to go at the other nodes as well. */
+    approved = false,
 ): PreparedArea {
     if (!primary.ok) {
         return { plan: planArea({ baselineHash: null, primary, copies: [] }), shape: null, target: null, primaryChanges: [] };
@@ -133,6 +160,11 @@ export function prepareArea(
             reading: area.ok ? { ok: true, hash: stateHash(project(area.state, shape)), ownHash: stateHash(area.state) } : { ok: false, error: area.error },
         })),
     });
+    const loss = !approved && baselineState !== null && sync.entries ? heavyLoss(sync.entries(baselineState), sync.entries(primary.state)) : null;
+    // Where every node that answers holds the same already, there is nothing left to protect.
+    const answering = plan.kind === "run" ? plan.copies.filter((c) => c.kind !== "unreachable") : [];
+    const spread = answering.length > 0 && answering.every((c) => c.kind === "none");
+    if (loss && copies.length > 0 && !spread) return { plan: { kind: "held", ...loss }, shape, target, primaryChanges: [] };
     const primaryChanges = plan.kind === "run" && plan.propagated && baseline !== null ? sync.diff(target, baseline).map((step) => sync.describe(step)) : [];
     return { plan, shape, target, primaryChanges };
 }

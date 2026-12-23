@@ -24,6 +24,8 @@ export const userRulesArea: ConfigAreaSync<AdGuardApi, UserRulesState, UserRules
         return { rules: stringList(objectOf(raw, "filtering status").user_rules) };
     },
 
+    entries: (state) => state.rules.filter((rule) => rule.trim() !== ""),
+
     diff(target, current) {
         const same = target.rules.length === current.rules.length && target.rules.every((rule, i) => rule === current.rules[i]);
         return same ? [] : [{ kind: "set", rules: target.rules }];

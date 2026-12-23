@@ -91,6 +91,7 @@ export const ACTIVITY_KINDS = [
     "cluster.write_failed",
     "cluster.paused",
     "cluster.resumed",
+    "cluster.held",
     "cluster.primary_changed",
     "scheduler.failed",
 ] as const;
@@ -213,7 +214,7 @@ export const CONFIG_AREA_LABELS: Record<(typeof CONFIG_AREAS)[number], string> =
 /**
  * Where one area stands at one node besides the primary: the same as the primary, still to be
  * written (not reached yet, or new), the last write failed, or not compared at all because the
- * primary could not be read.
+ * primary could not be read or the area is held back (`ClusterHold`).
  */
 export const CONFIG_LINK_STATUSES = ["in_sync", "pending", "error", "paused"] as const;
 

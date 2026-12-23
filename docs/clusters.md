@@ -58,7 +58,7 @@ the cluster's runs would write over the other's changes there.
 Below the provider's details, the card **Nodes** shows every node with its version and when it
 last answered, and a table of where each area stands at each node besides the primary:
 **In step**, **Waiting** (not reached yet, or new), **Failed** (with the reason below the
-table) or **Paused**. In the card's header, **Check** reads the nodes now and lists below the table
+table) or **Paused** (the primary cannot be read, or the area is [held back](#when-the-primary-loses-its-entries)). In the card's header, **Check** reads the nodes now and lists below the table
 what differs from the primary at each node and area — what a run would write there — without
 writing anything or changing the table; **Sync Now** runs the cluster at once. The provider list shows how many
 nodes a cluster has and how they stand.
@@ -97,6 +97,27 @@ A run that wrote the primary's state to a node leaves one entry in the activity
 (`cluster.propagated`): the nodes written to, and below it the areas written, one per line. A
 run that found every node in step leaves none.
 
+## When the primary loses its entries
+
+An AdGuard Home that starts without its data and is set up again answers like one that was
+emptied on purpose. So a run looks at how much of a list is gone since the last one, for the
+rewrites, the clients, the blocklists, the allowlists and the custom filtering rules. When the
+list is **empty** now, or at least **five entries and at least half** of it are gone, the area is
+**held back**: the other nodes keep theirs, the other areas carry on. The card **Nodes**, the
+dashboard and the activity (`cluster.held`, a warning) say so. What DPM removed itself does not
+count, nor does a rewrite that only got another address.
+
+What to do depends on what happened:
+
+- **The primary lost its data:** make another node the primary. It is copied to the old one with
+  the next run. Or restore the primary; the area is copied again by itself then.
+- **It was meant:** press **Apply anyway** at the area. The entries are removed from every other
+  node as well.
+
+The settings — *General settings*, *DNS settings*, *Blocked services* — are not lists and are
+copied as they are, those of a newly set up primary too. The first run after a cluster was
+saved with another primary holds nothing back either: what it writes was shown before saving.
+
 ## Nodes of different versions
 
 Areas are compared on the fields **every** node knows. A field only a newer version has —
@@ -110,8 +131,9 @@ v0.107.37) shows as failed at that node; the other areas carry on.
   within a run. A path in *Upstream DNS servers from a file* and a filter list read from a
   local file have to exist on every node, or writing that field or list fails at the node that
   lacks it.
-- **A freshly installed primary empties the other nodes.** Before replacing the primary, make
-  another node the primary.
+- **Before replacing the primary, make another node the primary.** The lists of the other nodes
+  are [protected](#when-the-primary-loses-its-entries) against an empty primary, their settings
+  are not.
 - **A change at the primary reaches the nodes with the next run**, within 5 minutes by default.
   If the primary goes down before that, the change stays on it and goes out once it is back.
 - **A URL is either a blocklist or an allowlist** in AdGuard Home. A list moved from the

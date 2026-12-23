@@ -22,6 +22,11 @@ export interface ConfigAreaSync<Api, State, Step> {
      * so that two providers that hold the same hold equal states, and equal hashes.
      */
     normalise(raw: unknown): State;
+    /**
+     * What tells the entries of an area apart that is a list -- a name, a URL --, for a run to
+     * see how many the primary lost. Missing for an area of settings, which has nothing to lose.
+     */
+    entries?(state: State): string[];
     /** The steps that turn `current` into `target`, in the order they are to be written; none when equal. */
     diff(target: State, current: State): Step[];
     /** Writes `steps` in their order; stops at the first that fails, by throwing. */

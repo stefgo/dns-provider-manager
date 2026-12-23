@@ -2,6 +2,7 @@ import db from "../core/Database.js";
 import {
     CONFIG_AREAS,
     CONFIG_LINK_STATUSES,
+    type ClusterHold,
     type ClusterLinkView,
     type ClusterNode,
     type ConfigArea,
@@ -236,6 +237,21 @@ export class ClusterRepository {
             `INSERT INTO cluster_baselines (provider_id, area, state, hash, updated_at) VALUES (?, ?, ?, ?, ?)
              ON CONFLICT (provider_id, area) DO UPDATE SET state = excluded.state, hash = excluded.hash, updated_at = excluded.updated_at`,
         ).run(providerId, area, JSON.stringify(baseline.state), baseline.hash, new Date().toISOString());
+    }
+
+    /** Holds an area back, or lets it go (`null`). Only an area with a baseline can be held. */
+    static setHeld(providerId: string, area: ConfigArea, held: Omit<ClusterHold, "area"> | null): void {
+        db.prepare("UPDATE cluster_baselines SET held = ? WHERE provider_id = ? AND area = ?").run(held && JSON.stringify(held), providerId, area);
+    }
+
+    /** The areas of a cluster held back, in the order a run goes through them. */
+    static holds(providerId: string): ClusterHold[] {
+        const rows = db.prepare("SELECT area, held FROM cluster_baselines WHERE provider_id = ? AND held IS NOT NULL").all(providerId) as {
+            area: string;
+            held: string;
+        }[];
+        const holds = rows.map((row) => ({ area: row.area as ConfigArea, ...(JSON.parse(row.held) as Omit<ClusterHold, "area">) }));
+        return CONFIG_AREAS.flatMap((area) => holds.filter((hold) => hold.area === area));
     }
 
     // ── Links ────────────────────────────────────────────────────────────────

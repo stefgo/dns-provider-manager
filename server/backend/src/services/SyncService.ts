@@ -122,8 +122,8 @@ async function syncOne(recordId: string, world: World, options: SyncOptions): Pr
     if (!record && links.length === 0) return false;
 
     const desired = record ? desiredOf(record) : null;
-    const targets = record ? targetsOf(record, world).targets : [];
-    const steps = planRecord(desired, targets, links, planContext(world, recordId, allLinks), options.correct);
+    const { targets, zoneless } = record ? targetsOf(record, world) : { targets: [], zoneless: [] };
+    const steps = planRecord(desired, targets, links, planContext(world, recordId, allLinks), options.correct, zoneless);
     const providers = new Map(world.providers.map((p) => [p.id, p]));
     const allowed = (providerId: string) => !options.only || options.only.has(providerId);
     let changed = false;
@@ -181,6 +181,7 @@ async function syncOne(recordId: string, world: World, options: SyncOptions): Pr
                     syncedAt: now,
                 });
                 return "in_sync";
+            case "hold":
             case "blocked":
                 save({ ...link, status: "pending", error: step.reason });
                 return "pending";
@@ -229,8 +230,9 @@ async function syncOne(recordId: string, world: World, options: SyncOptions): Pr
     const isRemoval = (step: Step): step is Extract<Step, { kind: "delete" | "forget" | "blocked" }> =>
         step.kind === "delete" || step.kind === "forget" || (step.kind === "blocked" && step.removing);
     const toTargets = steps.filter((s): s is Exclude<Step, { kind: "delete" | "forget" }> => !isRemoval(s));
-    const outcome = await Promise.all(toTargets.map(async (step) => ({ providerId: step.providerId, status: await toTarget(step) })));
-    const waitingFor = outcome.filter((o) => o.status !== "in_sync" && o.status !== "drift").map((o) => providers.get(o.providerId)?.name ?? o.providerId);
+    const outcome = await Promise.all(toTargets.map(async (step) => ({ kind: step.kind, providerId: step.providerId, status: await toTarget(step) })));
+    // A provider that only lacks the zone is not waited for: the record may never get there again.
+    const waitingFor = outcome.filter((o) => o.kind !== "hold" && o.status !== "in_sync" && o.status !== "drift").map((o) => providers.get(o.providerId)?.name ?? o.providerId);
 
     for (const step of steps.filter(isRemoval)) {
         const { providerId } = step;
@@ -256,7 +258,8 @@ async function syncOne(recordId: string, world: World, options: SyncOptions): Pr
                 );
                 RecordLinkRepository.delete(recordId, providerId);
                 changed = true;
-                event("record.written", link.error ? "info" : "trace", providerId, link.written, { action: "deleted" });
+                // Unlike a write, a removal is always said: it takes something away that worked.
+                event("record.written", "info", providerId, link.written, { action: "deleted" });
             } catch (err) {
                 const error = message(err);
                 logger.warn({ provider: provider.name, record: link.written?.name, error }, "Removing a record failed");
@@ -324,6 +327,7 @@ function stepView(step: Step): SyncStepView | null {
             };
         case "delete":
             return { providerId, action: "delete", reason: null };
+        case "hold":
         case "blocked":
             return { providerId, action: "blocked", reason: step.reason };
         case "conflict":
@@ -412,13 +416,13 @@ export class SyncService {
         const world = loadWorld();
         const allLinks = RecordLinkRepository.findAll();
         const links = id ? allLinks.filter((l) => l.recordId === id) : [];
-        const routed = fields ? targetsOf(fields, world) : { targets: [], skipped: [], refusal: null };
-        const steps = planRecord(fields && desiredOf(fields), routed.targets, links, planContext(world, id, allLinks));
+        const routed = fields ? targetsOf(fields, world) : { targets: [], skipped: [], refusal: null, zoneless: [] };
+        const steps = planRecord(fields && desiredOf(fields), routed.targets, links, planContext(world, id, allLinks), undefined, routed.zoneless);
         const conflict = routed.refusal ?? steps.find((s): s is Extract<Step, { kind: "conflict" }> => s.kind === "conflict")?.reason ?? null;
         return {
             conflict,
             steps: steps.map(stepView).filter((s): s is SyncStepView => s !== null),
-            skipped: routed.skipped,
+            skipped: routed.skipped.filter((s) => !steps.some((step) => step.kind === "hold" && step.providerId === s.providerId)),
         };
     }
 
@@ -443,7 +447,8 @@ export class SyncService {
         };
         for (const record of RecordRepository.findAll().filter((r) => r.siteIds.includes(id))) {
             const links = allLinks.filter((l) => l.recordId === record.id);
-            const steps = planRecord(desiredOf(record), targetsOf(record, changedWorld).targets, links, planContext(world, record.id, allLinks));
+            const { targets, zoneless } = targetsOf(record, changedWorld);
+            const steps = planRecord(desiredOf(record), targets, links, planContext(world, record.id, allLinks), undefined, zoneless);
             for (const step of steps) {
                 if (step.kind === "create" || (step.kind === "blocked" && !step.removing && writable.has(step.providerId))) {
                     count(step.providerId, "create");
@@ -474,7 +479,8 @@ export class SyncService {
                     views.push({ providerId: target.providerId, status: "pending", error: null, observed: null, syncedAt: null });
                 }
             }
-            return { ...record, links: views, skipped };
+            // One that holds the record from before says so itself, with the reason in its link.
+            return { ...record, links: views, skipped: skipped.filter((s) => !links.some((l) => l.providerId === s.providerId && l.externalId !== null)) };
         });
     }
 

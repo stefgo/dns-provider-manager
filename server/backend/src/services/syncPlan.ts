@@ -1,4 +1,4 @@
-import { PROVIDER_TYPE_LABELS, type ProviderType, type RecordSetting } from "@dpm/shared";
+import { PROVIDER_TYPE_LABELS, type ProviderType, type RecordSetting, type SkippedProvider } from "@dpm/shared";
 import {
     CAPABILITIES,
     type EntryRef,
@@ -57,6 +57,8 @@ export type Step =
     | { kind: "delete"; providerId: string; target: EntryRef }
     /** Drops the link without touching the provider: nothing was written there, or it stays in dpm's hands otherwise. */
     | { kind: "forget"; providerId: string }
+    /** Leaves the entry and its link: the record still belongs to this provider, which only lacks a zone for it now. */
+    | { kind: "hold"; providerId: string; reason: string }
     /** Would write or remove, but must not, or cannot yet. */
     | { kind: "blocked"; providerId: string; reason: string; removing: boolean }
     /** Refused: the provider holds something the record cannot stand beside. */
@@ -177,6 +179,8 @@ function conflictAt(
  * - Removals come last, for links of providers the record no longer goes to. One whose entry
  *   another provider of the record holds too -- two API tokens that see the same zone -- is
  *   dropped instead: deleting it would delete the record there.
+ * - A provider in `zoneless` is still one of the record's, it only has no zone for it now. What
+ *   it holds stays. A record that was renamed is another matter: its old name is removed.
  */
 export function planRecord(
     desired: DesiredRecord | null,
@@ -184,6 +188,7 @@ export function planRecord(
     links: readonly RecordLink[],
     context: PlanContext,
     correct: ReadonlySet<string> = new Set(),
+    zoneless: readonly SkippedProvider[] = [],
 ): Step[] {
     const steps: Step[] = [];
     const targetIds = new Set(desired ? targets.map((t) => t.providerId) : []);
@@ -210,6 +215,11 @@ export function planRecord(
         if (!provider) continue;
         if (link.externalId === null || keptElsewhere(link)) {
             steps.push({ kind: "forget", providerId: link.providerId });
+            continue;
+        }
+        const lacking = desired && link.written?.name === desired.name ? zoneless.find((z) => z.providerId === link.providerId) : undefined;
+        if (lacking) {
+            steps.push({ kind: "hold", providerId: link.providerId, reason: `${lacking.reason}; what it holds stays there` });
         } else if (!provider.writable) {
             steps.push({ kind: "blocked", providerId: link.providerId, reason: notWritable(provider), removing: true });
         } else {

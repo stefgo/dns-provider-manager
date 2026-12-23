@@ -2,7 +2,9 @@ import type { Provider, ProviderFields } from "@dpm/shared";
 import { logger } from "@dpm/shared/node";
 import type { DnsProviderClient } from "../providers/DnsProvider.js";
 import type { ClusterNodeAccess } from "../providers/adguard/AdGuardClusterClient.js";
+import { withoutRewrite, type RewritesState } from "../providers/adguard/config/rewritesArea.js";
 import { clientFor } from "../providers/clients.js";
+import { stateHash } from "../providers/configState.js";
 import { ClusterRepository } from "../repositories/ClusterRepository.js";
 import { ProviderRepository } from "../repositories/ProviderRepository.js";
 import { RequestError } from "./RequestError.js";
@@ -56,6 +58,12 @@ export function storedClient(provider: Provider): DnsProviderClient | null {
                     const node = nodes.find((n) => n.id === nodeId);
                     logger.warn({ cluster: provider.name, node: node?.name, error }, "A record could not be written to a node of a cluster");
                     ClusterRepository.markBehind(nodeId, "rewrites", error);
+                },
+                onRemoved: (rewrite) => {
+                    const baseline = ClusterRepository.baseline(provider.id, "rewrites");
+                    if (!baseline) return;
+                    const state = withoutRewrite(baseline.state as RewritesState, rewrite);
+                    ClusterRepository.saveBaseline(provider.id, "rewrites", { state, hash: stateHash(state) });
                 },
             },
             "",

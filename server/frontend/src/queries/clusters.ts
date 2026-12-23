@@ -5,6 +5,7 @@ import {
     ClusterStatusSchema,
     ManualRunResultSchema,
     type ClusterStatus,
+    type ConfigArea,
     type ProviderTestRequest,
 } from "@dpm/shared";
 import { api } from "../lib/api";
@@ -34,6 +35,19 @@ export function useRunCluster() {
     return useMutation({
         mutationFn: (providerId: string) =>
             api.post(`/api/v1/providers/${providerId}/cluster/run`, undefined, ClusterStatusSchema, { fallback: "The cluster could not be kept alike" }),
+        onSettled: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.clusters.all });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.providers.all });
+        },
+    });
+}
+
+/** "Apply anyway": writes an area that is held back to the other nodes, and answers how the cluster stands afterwards. */
+export function useApplyHeldArea() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ providerId, area }: { providerId: string; area: ConfigArea }) =>
+            api.post(`/api/v1/providers/${providerId}/cluster/apply`, { areas: [area] }, ClusterStatusSchema, { fallback: "The area could not be written" }),
         onSettled: () => {
             void queryClient.invalidateQueries({ queryKey: queryKeys.clusters.all });
             void queryClient.invalidateQueries({ queryKey: queryKeys.providers.all });

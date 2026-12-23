@@ -58,6 +58,8 @@ export const clientsArea: ConfigAreaSync<AdGuardApi, ClientsState, ClientsStep> 
         return { clients: clients.sort((a, b) => (nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : 0)) };
     },
 
+    entries: (state) => state.clients.map(nameOf),
+
     /**
      * Removals first, then changes, then additions: an id (an address, a MAC) may belong to one
      * client only, so it has to be free before another client takes it. Of the changes, those

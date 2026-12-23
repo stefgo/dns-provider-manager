@@ -20,7 +20,7 @@ provider shows where the record stands there:
 | Dot | |
 | :-- | :-- |
 | green | The provider holds the record as DPM wrote it. |
-| grey | Not written yet: the provider is read only, or was not read yet. |
+| grey | Not written yet: the provider is read only, was not read yet, or has no zone for the record any more. |
 | red | Writing failed. It is tried again after the provider's next reading. |
 | amber | Changed or deleted at the provider — **drift**. *Write again* puts DPM's value back; *Take over* makes the provider's value the record's (a changed value then goes to the record's other providers too; a deletion takes the record out of the sites it reached that provider through, and parks it when none is left). |
 | blue | Being removed. |
@@ -29,6 +29,12 @@ provider shows where the record stands there:
   over. Everything else is left as it is.
 - **A move removes last.** A record that leaves a provider — it changed its sites, or a site
   lost the provider — is removed there only once every provider it still goes to holds it.
+- **A missing zone removes nothing.** A record is removed from a provider when the record is
+  deleted or renamed, when the provider leaves its sites, or when another provider of the same
+  site takes over its zone. A provider that only has no zone for the record any more — the zone
+  is not ticked, the token does not see it, a provider outside the site uses it — keeps what it
+  holds, and the record says why it is waiting. To remove it there, take the provider out of the
+  record's sites.
 - **A deleted record** is removed from every provider that holds it; one that cannot be
   reached keeps it until it can, and the list of records says so.
 - **A parked record** — one without a site — stays in DPM and is removed from every provider
@@ -53,7 +59,11 @@ provider shows where the record stands there:
 Several tokens may see the same zone — another account's token, or a second token of one
 account. A zone is used by one provider only: one that ticks it under *Selected zones* wins
 over one that merely sees it; otherwise the provider added first keeps it. The editor lists
-the zones and who uses each.
+the zones and who uses each. Records the other provider wrote into a zone taken over stay there.
+
+A token that lists no zones after it listed some counts as not readable, and the zones known
+before are kept: that is what Cloudflare answers when the token lost its *Zone · Read*. If the
+last zone really is gone, delete the provider.
 
 A record goes to the provider whose zone holds its name — with nested zones the closest one.
 A site whose providers all have zones, none of which holds the name, refuses the record.

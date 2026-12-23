@@ -208,6 +208,17 @@ describe("planRecord", () => {
         ]);
     });
 
+    it("leaves an entry whose zone the provider only lacks, but not one the record was renamed from or deleted", () => {
+        const ctx = context([cf("a")], { a: [] });
+        const links = [link("a", { zoneId: "z1" })];
+        const zoneless = [{ providerId: "a", reason: "No zone" }];
+        const gone = [{ kind: "delete", providerId: "a", target: { externalId: "e1", zoneId: "z1", zone: null } }];
+        expect(planRecord(DESIRED, [], links, ctx, undefined, zoneless)).toEqual([{ kind: "hold", providerId: "a", reason: "No zone; what it holds stays there" }]);
+        expect(planRecord({ ...DESIRED, name: "app.other.org" }, [], links, ctx, undefined, zoneless)).toEqual(gone);
+        expect(planRecord(null, [], links, ctx, undefined, zoneless)).toEqual(gone);
+        expect(planRecord(DESIRED, [], [link("a", { externalId: null })], ctx, undefined, zoneless)).toEqual([{ kind: "forget", providerId: "a" }]);
+    });
+
     it("holds back writes to a provider that is read only or of a type dpm does not write yet", () => {
         const ctx = context([ag("a", { readOnly: true, writable: false }), { id: "s", name: "s", type: "samba-ad", readOnly: false, writable: false }], { a: [], s: [] });
         expect(planRecord(DESIRED, [{ providerId: "a", zone: null }, { providerId: "s", zone: ZONE }], [], ctx)).toEqual([

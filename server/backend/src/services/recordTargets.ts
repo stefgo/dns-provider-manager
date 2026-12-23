@@ -30,6 +30,13 @@ export interface RecordTargets {
     skipped: SkippedProvider[];
     /** Why the record cannot be stored at all: a site that has providers, none of which takes it. */
     refusal: string | null;
+    /**
+     * The providers with zones that have none for the record while no other provider of the
+     * site took it over either, with the reason. What dpm wrote there before stays: a zone that
+     * is missing -- the token lost its permission, another provider ticked it -- is no reason
+     * to delete a record.
+     */
+    zoneless: SkippedProvider[];
 }
 
 /**
@@ -51,6 +58,7 @@ export function recordTargets(
 ): RecordTargets {
     const targets = new Map<string, Target>();
     const skipped = new Map<string, string>();
+    const zoneless = new Map<string, string>();
     let refusal: string | null = null;
 
     for (const site of sites.filter((s) => record.siteIds.includes(s.id))) {
@@ -71,6 +79,10 @@ export function recordTargets(
             }
         }
         if (best) targets.set(best.provider.id, { providerId: best.provider.id, zone: best.zone });
+
+        for (const provider of best ? [] : zoned) {
+            zoneless.set(provider.id, unread(provider) ? "Its zones have not been read yet" : `${record.name} lies in none of the zones ${provider.name} uses now`);
+        }
 
         for (const provider of zoned) {
             if (provider === best?.provider || skipped.has(provider.id)) continue;
@@ -93,5 +105,6 @@ export function recordTargets(
         targets: [...targets.values()],
         skipped: [...skipped].filter(([id]) => !targets.has(id)).map(([providerId, reason]) => ({ providerId, reason })),
         refusal,
+        zoneless: [...zoneless].filter(([id]) => !targets.has(id)).map(([providerId, reason]) => ({ providerId, reason })),
     };
 }

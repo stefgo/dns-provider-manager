@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Loader2, Network, RefreshCw, SearchCheck, X } from "lucide-react";
-import { CONFIG_AREA_LABELS, type ClusterPreview, type ClusterProvider, type ClusterStatus } from "@dpm/shared";
-import { ActionButton, Alert, Badge, Card, StatusDot, useToast } from "@stefgo/react-ui-components";
+import { CONFIG_AREA_LABELS, describeHold, type ClusterHold, type ClusterPreview, type ClusterProvider, type ClusterStatus } from "@dpm/shared";
+import { ActionButton, Alert, Badge, Button, Card, StatusDot, useConfirm, useToast } from "@stefgo/react-ui-components";
 import { RelativeTime } from "../../../components/RelativeTime";
-import { useCheckCluster, useRunCluster } from "../../../queries/clusters";
+import { useApplyHeldArea, useCheckCluster, useRunCluster } from "../../../queries/clusters";
 import { describeFailure } from "../../../utils";
+import { describeApplyHeld } from "../confirmations";
 import { LINK_STATUS, checkFindings, checkOutcome, nodeRows, syncOutcome } from "../lib/clusterForm";
 import { readTone } from "../lib/providerDetails";
 
@@ -29,9 +30,12 @@ export const ClusterNodesCard = ({ cluster, status }: ClusterNodesCardProps) => 
     const { show } = useToast();
     const run = useRunCluster();
     const check = useCheckCluster();
+    const apply = useApplyHeldArea();
+    const { confirm } = useConfirm();
     const [checked, setChecked] = useState<CheckResult | null>(null);
     const primary = cluster.nodes.find((n) => n.primary);
-    const busy = run.isPending || check.isPending;
+    const primaryName = primary?.name ?? "the primary";
+    const busy = run.isPending || check.isPending || apply.isPending;
 
     const syncNow = () =>
         run
@@ -42,6 +46,16 @@ export const ClusterNodesCard = ({ cluster, status }: ClusterNodesCardProps) => 
                 show({ ...syncOutcome(cluster.name, after) });
             })
             .catch((err) => show({ variant: "error", ...describeFailure(`Could not keep ${cluster.name} alike`, err), duration: 0 }));
+
+    const applyHeld = (hold: ClusterHold) =>
+        confirm({
+            ...describeApplyHeld(hold, primaryName),
+            onConfirm: async () => {
+                const after = await apply.mutateAsync({ providerId: cluster.id, area: hold.area });
+                setChecked(null);
+                show({ ...syncOutcome(cluster.name, after) });
+            },
+        });
 
     const checkNow = () =>
         check
@@ -96,13 +110,26 @@ export const ClusterNodesCard = ({ cluster, status }: ClusterNodesCardProps) => 
                     )}
                 </p>
                 {status?.pausedError && (
-                    <Alert tone="warning" title={`Paused: ${primary?.name ?? "the primary"} cannot be read`}>
+                    <Alert tone="warning" title={`Paused: ${primaryName} cannot be read`}>
                         <span className="break-words">{status.pausedError}</span>
                     </Alert>
                 )}
+                {status?.held.map((hold) => (
+                    <Alert key={hold.area} tone="warning" title={`${CONFIG_AREA_LABELS[hold.area]} held back`}>
+                        <div className="space-y-2">
+                            <p className="break-words">
+                                {describeHold(hold, primaryName)}. The other nodes keep theirs until {primaryName} holds its entries again, another node is made the
+                                primary, or you apply the change.
+                            </p>
+                            <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => applyHeld(hold)}>
+                                Apply anyway
+                            </Button>
+                        </div>
+                    </Alert>
+                ))}
                 <NodeList cluster={cluster} />
                 {status && <NodeTable cluster={cluster} status={status} />}
-                {checked && <CheckPanel checked={checked} primaryName={primary?.name ?? "the primary"} onClose={() => setChecked(null)} />}
+                {checked && <CheckPanel checked={checked} primaryName={primaryName} onClose={() => setChecked(null)} />}
             </div>
         </Card>
     );

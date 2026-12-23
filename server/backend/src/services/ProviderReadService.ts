@@ -69,7 +69,13 @@ async function readNow(providerId: string): Promise<boolean> {
     try {
         const entries: ProviderEntry[] = [];
         if (client.zoned) {
-            ProviderZoneRepository.replace(providerId, await client.listZones());
+            const listed = await client.listZones();
+            // A token that lost its permission to read the zones answers with none rather than
+            // refusing. Taken at its word, every record would be without a zone.
+            if (listed.length === 0 && provider.zones.length > 0) {
+                throw new Error("It lists no zones any more; those known before are kept. Check what its access may read");
+            }
+            ProviderZoneRepository.replace(providerId, listed);
             // Who uses a zone may have changed with what this reading found.
             const zones = ProviderRepository.findById(providerId)?.zones ?? [];
             for (const zone of zones.filter((z) => z.owner === providerId)) {

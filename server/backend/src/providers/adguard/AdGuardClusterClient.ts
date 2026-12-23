@@ -20,6 +20,8 @@ export interface ClusterOptions {
     nodes: readonly ClusterNodeAccess[];
     /** A write of a record that did not reach a node: the next run brings it up to date. */
     onNodeBehind?: (nodeId: string, error: string) => void;
+    /** A rewrite dpm took away at the primary itself: the next run does not miss it there. */
+    onRemoved?: (rewrite: { domain: string; answer: string }) => void;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -94,6 +96,8 @@ export class AdGuardClusterClient implements DnsProviderClient {
 
     async update(target: EntryRef, record: RecordData): Promise<ProviderEntry> {
         const entry = await this.primary.update(target, record);
+        const replaced = rewriteOf(target.externalId);
+        if (replaced && target.externalId !== entry.externalId) this.options.onRemoved?.(replaced);
         await this.followers(async (api) => {
             const current = rewriteOf(target.externalId);
             const list = await rewrites(api);
@@ -114,6 +118,7 @@ export class AdGuardClusterClient implements DnsProviderClient {
         await this.primary.delete(target);
         const current = rewriteOf(target.externalId);
         if (!current) return;
+        this.options.onRemoved?.(current);
         await this.followers((api) => api.call("/control/rewrite/delete", "POST", current).then(() => undefined));
     }
 

@@ -182,6 +182,7 @@ export function clusterBadge(status: ClusterStatus | undefined): { label: string
     if (!status) return null;
     if (status.pausedError !== null) return { label: "Paused", variant: "warning" };
     if (status.links.some((l) => l.status === "error")) return { label: "Nodes failed", variant: "error" };
+    if (status.held.length > 0) return { label: "Held back", variant: "warning" };
     if (status.links.some((l) => l.status === "pending" || l.status === "paused")) return { label: "Nodes waiting", variant: "warning" };
     if (status.links.length === 0) return null;
     return { label: "Nodes in step", variant: "success" };
@@ -192,6 +193,9 @@ export function syncOutcome(clusterName: string, status: ClusterStatus): { varia
     if (status.pausedError !== null) return { variant: "warning", title: `${clusterName}: paused`, description: status.pausedError };
     const failed = status.links.filter((l) => l.status === "error").length;
     if (failed > 0) return { variant: "error", title: `${clusterName} not alike everywhere`, description: `${plural(failed, "area")} failed` };
+    if (status.held.length > 0) {
+        return { variant: "warning", title: `${clusterName}: held back`, description: `${status.held.map((h) => CONFIG_AREA_LABELS[h.area]).join(", ")} not written` };
+    }
     const waiting = status.links.filter((l) => l.status === "pending").length;
     if (waiting > 0) return { variant: "warning", title: `${clusterName} partly alike`, description: `${plural(waiting, "area")} waiting` };
     return { variant: "success", title: `${clusterName}: every node in step` };

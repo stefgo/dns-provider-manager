@@ -2,6 +2,7 @@ import {
     CONFIG_AREA_LABELS,
     FIXED_CONFIG_AREAS,
     WS_EVENTS,
+    describeHold,
     type ClusterPreview,
     type ClusterStatus,
     type ConfigArea,
@@ -153,8 +154,15 @@ interface RunEvents {
     corrected: Map<string, { areas: string[]; steps: string[] }>;
 }
 
+/** A run somebody asked for to write areas that are held back. */
+interface Approval {
+    areas: readonly ConfigArea[];
+    user: string;
+}
+
 /** The parts of a run every step of it needs. */
 interface RunContext {
+    approval: Approval | null;
     cluster: ClusterProvider;
     primary: ClusterNodeAccess;
     events: RunEvents;
@@ -191,6 +199,7 @@ export class ClusterSyncService {
             areas: areasOf(cluster.areas),
             pausedError: settings?.pausedError ?? null,
             lastRunAt: settings?.lastRunAt ?? null,
+            held: ClusterRepository.holds(cluster.id),
             links: ClusterRepository.links(cluster.id).map(({ nodeId, area, status, error, attempts, lastAttemptAt, syncedAt }) => ({
                 nodeId,
                 area,
@@ -255,7 +264,22 @@ export class ClusterSyncService {
 
     /** Keeps one cluster alike now, or after the run or the writes under way at it. */
     static runCluster(providerId: string): Promise<Outcome> {
-        return queueFor(providerId, () => this.runNow(providerId));
+        return queueFor(providerId, () => this.runNow(providerId, null));
+    }
+
+    /**
+     * "Apply anyway": runs the cluster and writes what its primary holds of `areas` to the other
+     * nodes, however much of it is gone there. Refused for an area that is not held back: what
+     * was agreed to is the loss the status shows, not whatever comes next.
+     */
+    static applyHeld(providerId: string, areas: readonly ConfigArea[], user: string): Promise<Outcome> {
+        if (!clusterById(providerId)) return Promise.reject(new RequestError(404, "Cluster not found"));
+        return queueFor(providerId, async () => {
+            const held = ClusterRepository.holds(providerId).map((h) => h.area);
+            const other = areas.find((area) => !held.includes(area));
+            if (other) throw new RequestError(409, `${CONFIG_AREA_LABELS[other]} are not held back any more`);
+            return this.runNow(providerId, { areas, user });
+        });
     }
 
     /** Every cluster, one after another, as one run of the scheduler. */
@@ -277,7 +301,7 @@ export class ClusterSyncService {
         });
     }
 
-    private static async runNow(providerId: string): Promise<Outcome> {
+    private static async runNow(providerId: string, approval: Approval | null): Promise<Outcome> {
         const outcome: Outcome = { written: 0, failed: 0 };
         const cluster = clusterById(providerId);
         const settings = ClusterRepository.settings(providerId);
@@ -311,6 +335,7 @@ export class ClusterSyncService {
         }
 
         const context: RunContext = {
+            approval,
             cluster,
             primary,
             events: { propagated: { areas: [], steps: [], nodes: new Set() }, corrected: new Map() },
@@ -339,6 +364,7 @@ export class ClusterSyncService {
                 writtenHash: links.get(r.node.id)?.writtenHash ?? null,
                 lastStatus: links.get(r.node.id)?.status ?? null,
             })),
+            context.approval?.areas.includes(area),
         );
         const { plan } = prepared;
         const now = new Date().toISOString();
@@ -351,6 +377,29 @@ export class ClusterSyncService {
             outcome.failed++;
             return;
         }
+
+        const heldBefore = ClusterRepository.holds(cluster.id).some((h) => h.area === area);
+        if (plan.kind === "held") {
+            // The baseline stays: it is what the primary is compared with until it is whole again,
+            // or somebody says that what is gone is to go everywhere.
+            const { lost, before } = plan;
+            const reason = describeHold(plan, primary.name);
+            ClusterRepository.setHeld(cluster.id, area, { lost, before });
+            for (const reading of copyReadings) {
+                this.saveLink(reading.node.id, area, links.get(reading.node.id), { status: "paused", error: `Held back: ${reason}` });
+            }
+            outcome.failed++;
+            if (heldBefore) return;
+            logger.warn({ cluster: cluster.name, primary: primary.name, area, lost, before }, "An area of a cluster held back: too much of it is gone at the primary");
+            ActivityService.record({
+                kind: "cluster.held",
+                level: "warning",
+                subject: { providerId: cluster.id },
+                data: { cluster: cluster.name, primary: primary.name, area: CONFIG_AREA_LABELS[area], lost, before, error: reason },
+            });
+            return;
+        }
+        if (heldBefore) ClusterRepository.setHeld(cluster.id, area, null);
 
         // The primary's state moves on whatever the nodes make of it.
         const primaryState = (primaryArea as { ok: true; state: unknown }).state;
@@ -490,12 +539,13 @@ export class ClusterSyncService {
     }
 
     /** One event for what changed at the primary, one per node that was changed by hand. */
-    private static report({ cluster, primary, events }: RunContext): void {
+    private static report({ approval, cluster, primary, events }: RunContext): void {
         const { propagated, corrected } = events;
         if (propagated.areas.length > 0) {
             ActivityService.record({
                 kind: "cluster.propagated",
                 level: "info",
+                ...(approval ? { source: "user" as const } : {}),
                 subject: { providerId: cluster.id },
                 data: {
                     cluster: cluster.name,
@@ -503,6 +553,7 @@ export class ClusterSyncService {
                     areas: propagated.areas,
                     nodes: [...propagated.nodes].sort(),
                     steps: named(propagated.steps),
+                    ...(approval ? { user: approval.user } : {}),
                 },
             });
         }

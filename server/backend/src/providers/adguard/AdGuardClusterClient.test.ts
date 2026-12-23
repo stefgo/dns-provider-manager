@@ -116,11 +116,16 @@ describe("AdGuardClusterClient", () => {
         net.held.set("10.0.0.1", [{ ...old }]);
         net.held.set("10.0.0.2", [{ ...old }]);
         const client = new AdGuardClusterClient(
-            { nodes: [node("1", "10.0.0.1", { primary: true }), node("2", "10.0.0.2"), node("3", "10.0.0.3")] },
+            {
+                nodes: [node("1", "10.0.0.1", { primary: true }), node("2", "10.0.0.2"), node("3", "10.0.0.3")],
+                onRemoved: (rewrite) => removed.push(rewrite.answer),
+            },
             net.request,
         );
+        const removed: string[] = [];
         const target = { externalId: rewriteId(old), zoneId: null, zone: null };
         const entry = await client.update(target, { ...record, value: "10.0.0.21" });
+        expect(removed).toEqual(["10.0.0.20"]);
         for (const host of ["10.0.0.1", "10.0.0.2", "10.0.0.3"]) {
             expect(net.held.get(host)).toEqual([{ domain: "nas.lan", answer: "10.0.0.21", enabled: true }]);
         }

@@ -14,7 +14,7 @@ server/backend/src/
 ├── controllers/                      # HTTP and WebSocket request handlers
 │   ├── ActivityController.ts         # Activity list, seen state, deletion
 │   ├── AuthController.ts             # Login, logout, session, OIDC
-│   ├── ClusterController.ts          # How an AdGuard Home cluster keeps its nodes alike: status, preview, check, run
+│   ├── ClusterController.ts          # How an AdGuard Home cluster keeps its nodes alike: status, preview, check, run, apply
 │   ├── RecordController.ts           # Records CRUD
 │   ├── SiteController.ts             # Sites CRUD
 │   ├── ProviderController.ts         # Providers CRUD
@@ -35,7 +35,8 @@ server/backend/src/
 │       ├── 02_provider_zones.ts      # provider_zones
 │       ├── 03_record_links.ts        # record_links, providers.read_only
 │       ├── 04_record_settings.ts     # record_settings: TTL and proxy per record and provider
-│       └── 05_adguard_cluster.ts     # provider_clusters, cluster_nodes, cluster_baselines, cluster_links
+│       ├── 05_adguard_cluster.ts     # provider_clusters, cluster_nodes, cluster_baselines, cluster_links
+│       └── 06_cluster_holds.ts       # cluster_baselines.held
 ├── providers/                        # The clients that talk to the DNS servers
 │   ├── DnsProvider.ts                # What dpm asks of one: zones, records, writes; what each type knows
 │   ├── ConfigAreaSync.ts             # One area of AdGuard Home's configuration: read, normalise, diff, apply, describe
@@ -134,6 +135,8 @@ server/backend/src/
   that is where drift is found and failures are tried again.
 - **`record_links`** outlive their record: a deleted record keeps its links until each provider
   has removed it. A provider's links go with the provider; dpm then deletes nothing there.
+  A provider that only lacks the zone for a record (`zoneless` of `recordTargets`) is not one the
+  record left: `planRecord` answers `hold`, and the entry stays.
 - **AdGuard Home clusters** are providers of type `adguard-cluster` with nodes of their own
   (`cluster_nodes`, each with its password). For reading and writing records a cluster is one
   provider: `AdGuardClusterClient` reads its primary and writes a record to the primary, then
@@ -148,7 +151,10 @@ server/backend/src/
   "changed by hand": what it holds on the compared fields, against the primary, and everything
   it holds, against what dpm last wrote there (`cluster_links.written_hash`).
   `cluster_baselines` hold the primary's state the last run found, which tells a change at the
-  primary. An area is a `ConfigAreaSync` in `providers/adguard/config/`: reading and writing
+  primary -- and a loss: an area that is a list names its `entries`, and where too many of the
+  baseline's are gone (`heavyLoss`) the area is held back, its baseline left as it is, until
+  they are back or `applyHeld` is asked for. A rewrite dpm removes itself leaves the baseline
+  with it (`onRemoved` in `providerAccess.ts`). An area is a `ConfigAreaSync` in `providers/adguard/config/`: reading and writing
   talk to AdGuard Home through `AdGuardApi`, the rest is pure and tested against recorded
   answers. After writing, the run reads the node back. `CLUSTER_UPDATE` tells the dashboards.
 - **`DashboardService`** keeps every open dashboard socket with the user who opened it.
