@@ -51,6 +51,8 @@ export const AdoptDialog = ({ entries, sites, providers, onClose, onDone }: Adop
         <Modal
             isOpen
             onClose={onClose}
+            // The choice of a site is input: a click beside the dialog must not throw it away.
+            closeOnOverlayClick={false}
             title={`Adopt ${plural(entries.length, "entry", "entries")}`}
             description={`From ${providerNames.join(", ")}. They become records of dpm; the entries there stay as they are.`}
             // Return adopts into the site in the select, which starts on the first one that

@@ -111,6 +111,8 @@ export const RecordSitesDialog = ({ records, sites, providers, onClose, onDone }
             key="choose"
             isOpen
             onClose={onClose}
+            // The ticks are input: a click beside the dialog must not throw them away.
+            closeOnOverlayClick={false}
             size="lg"
             title={`Change sites of ${plural(records.length, "record")}`}
             // Return is "Save", from any row -- Space ticks one -- once something changed.

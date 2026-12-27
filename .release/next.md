@@ -9,3 +9,8 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### A click beside a dialog no longer discards your choices
+
+The dialogs for changing the sites of records and for adopting entries closed on a click beside
+them, and what was chosen in them was gone. They now close by **Cancel**, × or Escape.
